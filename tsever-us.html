@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Цэвэр Ус Сервис | Улаанбаатарын шүүлтүүрийн үйлчилгээ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&subset=cyrillic&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="tsever-us.css">
+</head>
+<body class="theme-light">
+
+  <!-- Water Filling Overlay (initial load) -->
+  <div id="waterOverlay" class="water-overlay">
+    <svg class="water-wave" viewBox="0 0 1200 200" preserveAspectRatio="none">
+      <path d="M0,160 C150,220 350,100 500,160 C650,220 850,100 1000,160 C1150,220 1200,100 1200,160 L1200,200 L0,200 Z" fill="#0284C7"></path>
+      <path d="M0,180 C150,240 350,120 500,180 C650,240 850,120 1000,180 C1150,240 1200,120 1200,180 L1200,200 L0,200 Z" fill="#38BDF8" opacity="0.7"></path>
+    </svg>
+    <div class="water-fill-progress" id="waterFillProgress"></div>
+  </div>
+
+  <!-- Theme toggle (floating) -->
+  <button class="theme-toggle" id="themeToggle" aria-label="Өдөр / Шөнийн горим" title="Өдөр / Шөнийн горим">
+    <span class="theme-icon sun">☀️</span>
+    <span class="theme-icon moon">🌙</span>
+  </button>
+
+  <!-- Auth -->
+  <section id="view-auth" class="view section">
+    <div class="auth-split">
+      <div class="auth-brand">
+        <div class="auth-bubbles"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="auth-brand-inner">
+          <div class="auth-brand-logo">💧 Цэвэр<b>Ус</b> Сервис</div>
+          <h1>Гэр бүлдээ цэвэр усыг</h1>
+          <p>Шүүлтүүр захиалах, суурилуулах, хугацааг нь хянах бүх зүйл нэг дор.</p>
+          <ul class="auth-points">
+            <li><span>🚚</span> Улаанбаатарын бүх дүүрэгт хүргэлт</li>
+            <li><span>🔧</span> Мэргэжлийн мастер суурилуулалт</li>
+            <li><span>⏰</span> Хугацаа дуусахаас өмнө сануулга</li>
+            <li><span>💬</span> Админтай шууд чатлах</li>
+          </ul>
+        </div>
+        <svg class="auth-wave" viewBox="0 0 1200 120" preserveAspectRatio="none"><path d="M0,60 C200,120 400,0 600,60 C800,120 1000,0 1200,60 L1200,120 L0,120 Z" fill="rgba(255,255,255,0.12)"></path><path d="M0,85 C200,25 400,125 600,85 C800,45 1000,125 1200,85 L1200,120 L0,120 Z" fill="rgba(255,255,255,0.18)"></path></svg>
+      </div>
+
+      <div class="auth-panel">
+        <button type="button" class="auth-close" id="authClose" aria-label="Хаах">×</button>
+        <div class="auth-card">
+          <h2 id="authTitle">Тавтай морил 👋</h2>
+          <p class="auth-sub" id="authSub">Бүртгэлээрээ нэвтэрч орно уу.</p>
+          <p class="auth-hint hidden" id="authHint"></p>
+          <div class="auth-tabs">
+            <button class="auth-tab active" data-auth="login" type="button">Нэвтрэх</button>
+            <button class="auth-tab" data-auth="register" type="button">Бүртгүүлэх</button>
+          </div>
+          <form id="loginForm">
+            <div class="form-group"><label>Утасны дугаар эсвэл нэвтрэх нэр</label>
+              <div class="input-wrap"><span class="input-icon">👤</span><input type="text" name="id" required autocomplete="username" placeholder="99112233"></div></div>
+            <div class="form-group"><label>Нууц үг</label>
+              <div class="input-wrap"><span class="input-icon">🔒</span><input type="password" name="password" required autocomplete="current-password" placeholder="••••••••"><button type="button" class="pw-toggle" aria-label="Нууц үг харуулах">👁</button></div></div>
+            <button class="btn btn-primary btn-full btn-auth" type="submit">Нэвтрэх</button>
+          </form>
+          <form id="registerForm" class="hidden">
+            <div class="form-group"><label>Нэр</label>
+              <div class="input-wrap"><span class="input-icon">👤</span><input type="text" name="name" required placeholder="Таны нэр"></div></div>
+            <div class="form-group"><label>Утасны дугаар</label>
+              <div class="input-wrap"><span class="input-icon">📞</span><input type="tel" name="phone" required placeholder="99112233"></div></div>
+            <div class="form-group"><label>Нууц үг (4+ тэмдэгт)</label>
+              <div class="input-wrap"><span class="input-icon">🔒</span><input type="password" name="password" required minlength="4" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-toggle" aria-label="Нууц үг харуулах">👁</button></div></div>
+            <button class="btn btn-primary btn-full btn-auth" type="submit">Бүртгүүлэх</button>
+          </form>
+          <p class="auth-error" id="authError"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Header -->
+  <header class="header" id="mainHeader">
+    <div class="container header-inner">
+      <a href="#" class="logo" data-section="home">Цэвэр<span class="logo-accent">Ус</span> Сервис</a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#" class="nav-link active" data-section="home">Нүүр</a>
+        <a href="#" class="nav-link" data-section="catalog">Шүүлтүүрүүд</a>
+        <a href="#" class="nav-link" data-section="order">Захиалга өгөх</a>
+        <a href="#" class="nav-link" data-section="contact">Холбоо барих</a>
+        <a href="#" class="nav-link" data-section="chat">Чат</a>
+      </nav>
+      <div class="header-actions">
+        <button class="theme-mini" id="themeMini" type="button" aria-label="Өдөр / Шөнө">🌙</button>
+        <a href="#" class="cart-btn" data-section="cart" aria-label="Сагс">
+          <span class="cart-icon">🛒</span>
+          <span class="cart-count" id="cartCount">0</span>
+        </a>
+        <button class="login-btn hidden" id="loginBtn" type="button">Нэвтрэх</button>
+        <span class="user-chip hidden" id="userChip"></span>
+        <button class="logout-btn hidden" id="logoutBtn">Гарах</button>
+      </div>
+      <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Меню нээх">☰</button>
+    </div>
+  </header>
+
+  <!-- Customer Views -->
+  <main id="customerApp">
+
+    <!-- Home -->
+    <section id="view-home" class="view section active" data-load-anim="true">
+      <div class="container hero">
+        <div class="hero-content">
+          <h1 class="hero-title">Танай гэр бүлийн эрүүл мэндэд зориулсан цэвэр усны шийдэл</h1>
+          <p class="hero-sub">Улаанбаатарын бүх дүүрэгт шүүлтүүр солих, суурилуулах үйлчилгээ. Шүүлтүүрийн хугацаа дуусахаас өмнө мэдэгдэл аваарай.</p>
+          <a href="#" class="btn btn-primary btn-large" data-section="catalog">Шүүлтүүр захиалах</a>
+        </div>
+        <div class="hero-visual">
+          <div class="water-drop"></div>
+          <div class="water-drop water-drop--2"></div>
+          <div class="water-drop water-drop--3"></div>
+        </div>
+      </div>
+      <div class="container">
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-icon">🚚</div>
+            <h3>Хүргэлт</h3>
+            <p>Улаанбаатарын бүх дүүрэгт шуурхай хүргэлт.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">🔧</div>
+            <h3>Мастер суурилуулалт</h3>
+            <p>Мэргэжлийн мастер суурилуулж өгнө.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">⏰</div>
+            <h3>Хугацааны сануулга</h3>
+            <p>Шүүлтүүрийн хугацаа дуусахаас өмнө мэдэгдэл аваарай.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Catalog -->
+    <section id="view-catalog" class="view section" data-load-anim="true">
+      <div class="container">
+        <div class="page-header">
+          <h2>Шүүлтүүрүүд</h2>
+          <p>Танай хэрэгцээнд тохирох шүүлтүүрээ сонгоно уу.</p>
+        </div>
+        <div class="category-tabs" id="categoryTabs">
+          <button class="tab-btn active" data-cat="all">Бүгд</button>
+          <button class="tab-btn" data-cat="pre">Анхан шатны шүүлтүүр</button>
+          <button class="tab-btn" data-cat="ro">RO мембран</button>
+          <button class="tab-btn" data-cat="mineral">Эрдэсжүүлэгч</button>
+          <button class="tab-btn" data-cat="accessory">Иж бүрдэл</button>
+        </div>
+        <div class="product-grid" id="productGrid"></div>
+      </div>
+    </section>
+
+    <!-- Order / Checkout -->
+    <section id="view-order" class="view section" data-load-anim="true">
+      <div class="container">
+        <div class="page-header">
+          <h2>Захиалга ба Суурилуулалт</h2>
+          <p>Шүүлтүүрээ захиалж, суурилуулах өдрөө сонгоно уу.</p>
+        </div>
+        <div class="order-layout">
+          <form id="orderForm" class="order-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Үйлчлүүлэгчийн нэр <span class="required">*</span></label>
+                <input type="text" name="customerName" required placeholder="Нэрээ оруулна уу">
+              </div>
+              <div class="form-group">
+                <label>Утасны дугаар <span class="required">*</span></label>
+                <input type="tel" name="phone" required placeholder="+976 XXXX-XXXX">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Дүүрэг / Хороо / Дэлгэрэнгүй хаяг <span class="required">*</span></label>
+              <input type="text" name="address" required placeholder="Баянзүрх дүүрэг, 13-р хороолол, байр, тоот">
+            </div>
+            <div class="form-group">
+              <label>Үйлчилгээний төрөл</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="serviceType" value="delivery" checked>
+                  <span>Хүргэлтээр авах</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="serviceType" value="install">
+                  <span>Мастер дуудаж солиулах (+15,000₮)</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Суурилуулах огноо</label>
+              <input type="date" name="installDate" value="" required>
+            </div>
+            <div class="form-group">
+              <label>Төлбөрийн хэлбэр</label>
+              <select name="paymentMethod">
+                <option value="qpay">QPay</option>
+                <option value="bank">Дансаар шилжүүлэх</option>
+                <option value="cash">Бэлнээр</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Захиалгыг нөөцлөх</button>
+            <p class="form-note">🔐 Урьдчилан нэвтрэх шаардлагагүй — зөвхөн захиалгаа баталгаажуулах үед нэвтэрнэ.</p>
+          </form>
+
+          <aside class="order-summary-card">
+            <div class="order-summary-head"><h3>Захиалгын дэлгэрэнгүй</h3><button type="button" class="link-clear hidden" id="clearCartOrder">Сагс хоослох</button></div>
+            <div class="order-items" id="orderItems">
+              <p class="text-muted" id="orderItemsEmpty">Сагс хоосон байна.</p>
+            </div>
+            <div class="order-summary-totals">
+              <div class="summary-row">
+                <span>Нийт дүн:</span>
+                <span id="cartTotal">0₮</span>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-full" id="checkoutBtn">Захиалга баталгаажуулах</button>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="view-contact" class="view section" data-load-anim="true">
+      <div class="container">
+        <div class="page-header">
+          <h2>Холбоо барих</h2>
+          <p>Асуух зүйлээ бидэнд илгээнэ үү.</p>
+        </div>
+        <div class="contact-grid">
+          <div class="contact-info">
+            <h3>Цэвэр Ус Сервис</h3>
+            <p>Улаанбаатар, Баянзүрх дүүрэг, 13-р хороолол</p>
+            <p>Утас: <a href="tel:+97699112233">+976 9911-2233</a></p>
+            <p>И-мэйл: <a href="mailto:info@tseverus.mn">info@tseverus.mn</a></p>
+          </div>
+          <div class="contact-form">
+            <form id="contactForm">
+              <div class="form-group">
+                <label>Нэр</label>
+                <input type="text" name="name" required>
+              </div>
+              <div class="form-group">
+                <label>Утас</label>
+                <input type="tel" name="phone" required>
+              </div>
+              <div class="form-group">
+                <label>Зурвас</label>
+                <textarea name="message" rows="5" required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Илгээх</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chat -->
+    <section id="view-chat" class="view section">
+      <div class="container">
+        <div class="page-header"><h2>Чат</h2><p>Админтай шууд харилцах</p></div>
+        <div class="chat-guest hidden" id="chatGuest">
+          <div class="chat-guest-icon">💬</div>
+          <p>Админтай чатлахын тулд нэвтэрнэ үү.</p>
+          <button type="button" class="btn btn-primary" id="chatLoginBtn">Нэвтрэх / Бүртгүүлэх</button>
+        </div>
+        <div class="chat-box">
+          <div class="chat-msgs" id="chatMsgs"></div>
+          <form class="chat-form" id="chatForm">
+            <input id="chatInput" placeholder="Зурвас бичих..." autocomplete="off" required>
+            <button class="btn btn-primary" type="submit">Илгээх</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Admin Panel -->
+  <section id="view-admin" class="view section admin-section hidden">
+    <div class="container admin-container">
+      <div class="admin-header">
+        <h1>Админ Хяналтын Самбар</h1>
+        <div class="admin-actions">
+          <button class="btn btn-outline" id="adminLogout">Гарах</button>
+        </div>
+      </div>
+
+      <div class="admin-tabs">
+        <button class="admin-tab active" data-tab="families">Шүүлтүүрийн хяналт</button>
+        <button class="admin-tab" data-tab="orders">Захиалга <span class="badge-count hidden" id="ordersBadge">0</span></button>
+        <button class="admin-tab" data-tab="chat">Чат</button>
+      </div>
+
+      <div id="adminOrders" class="table-wrapper hidden">
+        <table class="admin-table">
+          <thead><tr><th>Огноо</th><th>Үйлчлүүлэгч</th><th>Хаяг</th><th>Бараа</th><th>Үйлчилгээ</th><th>Төлбөр</th><th>Дүн</th><th>Төлөв</th></tr></thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+
+      <div id="adminChat" class="admin-chat hidden">
+        <div class="chat-users" id="chatUsers"></div>
+        <div class="chat-box">
+          <div class="chat-msgs" id="adminChatMsgs"></div>
+          <form class="chat-form" id="adminChatForm">
+            <input id="adminChatInput" placeholder="Хариу бичих..." autocomplete="off" required>
+            <button class="btn btn-primary" type="submit">Илгээх</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="admin-filters">
+        <div class="filter-group">
+          <label>Төлөв</label>
+          <select id="filterStatus">
+            <option value="all">Бүгд</option>
+            <option value="expired">Хугацаа дууссан</option>
+            <option value="expiring">Удахгүй дуусах</option>
+            <option value="active">Хэвийн</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Дүүрэг</label>
+          <select id="filterDistrict">
+            <option value="all">Бүгд</option>
+            <option value="bzd">Баянзүрх</option>
+            <option value="kud">Хан-Уул</option>
+            <option value="sbd">Сүхбаатар</option>
+            <option value="bgd">Багануур</option>
+            <option value="cd">Чингэлтэй</option>
+            <option value="shd">Сонгинохайрхан</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>Нэр эсвэл утас</label>
+          <input type="text" id="filterSearch" placeholder="Хайх...">
+        </div>
+      </div>
+
+      <div class="table-wrapper" id="adminTableWrapper">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Өрхийн нэр & Утас</th>
+              <th>Хаяг</th>
+              <th>Суурилуулсан шүүлтүүр</th>
+              <th>Суурилуулсан огноо</th>
+              <th>Дуусах огноо & Үлдсэн</th>
+              <th>Төлөв</th>
+              <th>Үйлдэл</th>
+            </tr>
+          </thead>
+          <tbody id="adminTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cart Drawer -->
+  <div class="cart-drawer" id="cartDrawer">
+    <div class="cart-drawer-overlay" id="cartOverlay"></div>
+    <div class="cart-drawer-panel">
+      <div class="cart-drawer-header">
+        <h3>Сагс</h3>
+        <button class="close-cart" id="closeCart" aria-label="Хаах">×</button>
+      </div>
+      <div class="cart-items" id="cartItems"></div>
+      <div class="cart-footer">
+        <button type="button" class="btn-clear hidden" id="clearCartBtn">🗑 Сагс хоослох</button>
+        <div class="cart-total"><span>Нийт:</span><span id="cartDrawerTotal">0₮</span></div>
+        <button class="btn btn-primary btn-full" id="drawerCheckout">Захиалах</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reviews Modal -->
+  <div class="review-modal" id="reviewModal">
+    <div class="review-overlay" id="reviewOverlay"></div>
+    <div class="review-panel">
+      <div class="review-head"><h3 id="reviewTitle"></h3><button type="button" id="reviewClose" aria-label="Хаах">×</button></div>
+      <div class="review-summary" id="reviewSummary"></div>
+      <div class="review-list" id="reviewList"></div>
+      <form class="review-form hidden" id="reviewForm">
+        <div class="star-pick" id="starPick"><button type="button" data-v="1">★</button><button type="button" data-v="2">★</button><button type="button" data-v="3">★</button><button type="button" data-v="4">★</button><button type="button" data-v="5">★</button></div>
+        <textarea name="text" rows="3" maxlength="500" placeholder="Сэтгэгдлээ бичнэ үү..."></textarea>
+        <button type="submit" class="btn btn-primary btn-full" id="reviewSubmit">Сэтгэгдэл илгээх</button>
+      </form>
+      <div class="review-login hidden" id="reviewLogin"><span>Үнэлгээ, сэтгэгдэл бичихийн тулд нэвтэрнэ үү.</span><button type="button" class="btn btn-primary" id="reviewLoginBtn">Нэвтрэх</button></div>
+    </div>
+  </div>
+
+  <!-- SMS Reminder Modal -->
+  <div class="modal" id="smsModal">
+    <div class="modal-overlay" id="smsOverlay"></div>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3>Сануулга илгээх</h3>
+        <button class="close-modal" id="closeSms">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted" id="smsTarget"></p>
+        <div class="form-group">
+          <label>Мессеж</label>
+          <textarea id="smsMessage" rows="4" readonly></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancelSms">Цуцлах</button>
+        <button class="btn btn-primary" id="sendSms">Илгээх</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="tsever-us.js"></script>
+</body>
+</html>
