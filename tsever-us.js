@@ -1,3 +1,26 @@
+import { initializeApp } from "firebase/app";
+import {
+  getDatabase,
+  ref,
+  set,
+  update,
+  onValue
+} from "firebase/database";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBmq0Uvqo80sLKfF-G0cDu3MsY7_9ENz3k",
+  authDomain: "us-tsevershulegchiin-chat.firebaseapp.com",
+  databaseURL: "https://us-tsevershulegchiin-chat-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "us-tsevershulegchiin-chat",
+  storageBucket: "us-tsevershulegchiin-chat.firebasestorage.app",
+  messagingSenderId: "513659178965",
+  appId: "1:513659178965:web:90feb2582d9a61b547f75c",
+  measurementId: "G-CTPSMHDH1C"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const db = getDatabase(fbApp);
+
 const APP_STORAGE_KEY = 'tsever_us_data_v2';
 
 const PRODUCTS = [
@@ -231,14 +254,7 @@ const PRODUCTS = [
   }
 ];
 
-
-/* ---------- Product photos ----------
-   Real photos: images/p1.webp ... (see HAS_PHOTO below)
-   (or paste full URLs in PHOTO_OVERRIDES). If a photo is missing, a
-   generated product illustration is shown instead. */
-const PHOTO_OVERRIDES = {
-  // p1: 'https://example.com/my-photo.jpg',
-};
+const PHOTO_OVERRIDES = {};
 
 function productArt(p) {
   let n = 0, defs = '';
@@ -322,14 +338,12 @@ function productArt(p) {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-// Products that have a real photo in images/ (p9 and p12 keep the illustration)
 const HAS_PHOTO = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p10', 'p11'];
 PRODUCTS.forEach(p => {
   p.image = productArt(p);
   p.photo = PHOTO_OVERRIDES[p.id] || (HAS_PHOTO.indexOf(p.id) > -1 ? 'images/' + p.id + '.webp' : null);
 });
 
-// Hover effect: dirty water goes in on the left, clean water comes out on the right
 function flowFxHTML() {
   let s = '<div class="flow-fx" aria-hidden="true"><span class="flow-wave"></span>';
   for (let i = 0; i < 6; i++) s += '<i class="dr dirty" style="--d:' + (i * 0.3).toFixed(2) + 's;--y:' + (34 + (i * 37) % 36) + '%"></i>';
@@ -337,7 +351,6 @@ function flowFxHTML() {
   return s + '<b class="spark s1">✦</b><b class="spark s2">✦</b><b class="spark s3">✦</b></div>';
 }
 
-// <img> that shows the real photo and falls back to the illustration
 function imgTag(p, cls, alt) {
   if (!p.photo) return '<img class="' + cls + ' is-art" src="' + p.image + '" alt="' + (alt || '') + '">';
   return '<img class="' + cls + '" src="' + p.photo + '" data-art="' + p.image + '" alt="' + (alt || '') + '" loading="lazy">';
@@ -383,8 +396,6 @@ let state = {
 };
 const SESSION_KEY = 'tsever_session';
 
-/* ---------- Date helpers (local time, avoids UTC off-by-one in UTC+8) ---------- */
-
 function toISODate(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -401,8 +412,6 @@ function addMonthsISO(iso, months) {
   d.setMonth(d.getMonth() + months);
   return toISODate(d);
 }
-
-/* ---------- State ---------- */
 
 function loadState() {
   state.theme = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
@@ -442,6 +451,63 @@ function saveState() {
     console.error('Save error', e);
     showToast('Хадгалах зай дүүрсэн байна. Жижиг зураг ашиглана уу.');
   }
+}
+
+/* ---------- Firebase Realtime Sync for Chat & Users ---------- */
+function syncUserToFirebase(user) {
+  if (!user || !user.id) return;
+  set(ref(db, 'users/' + user.id), {
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    phone: user.phone || '',
+    username: user.username
+  }).catch(err => console.error('Firebase user sync error:', err));
+}
+
+function initFirebaseChatListener() {
+  // Sync registered users so Admin sees new users from other devices/browsers
+  onValue(ref(db, 'users'), (snap) => {
+    const val = snap.val();
+    if (!val) return;
+    const remoteUsers = Object.values(val);
+    remoteUsers.forEach(ru => {
+      const idx = state.users.findIndex(u => u.id === ru.id);
+      if (idx > -1) {
+        state.users[idx] = { ...state.users[idx], ...ru };
+      } else {
+        state.users.push(ru);
+      }
+    });
+    saveState();
+    const u = currentUser();
+    if (u && u.role === 'admin') renderAdminChat(true);
+  });
+
+  // Real-time messages listener
+  let initialized = false;
+  onValue(ref(db, 'messages'), (snap) => {
+    const val = snap.val();
+    const prevCount = state.messages.length;
+    const list = val
+      ? Object.values(val).sort((a, b) => (a.ts || 0) - (b.ts || 0))
+      : [];
+
+    state.messages = list;
+    saveState();
+
+    const u = currentUser();
+    if (initialized && u && list.length > prevCount) {
+      const latest = list[list.length - 1];
+      if (u.role === 'admin' && latest.from === 'user') {
+        showToast('Шинэ хэрэглэгчийн зурвас ирлээ!');
+      } else if (u.role === 'user' && latest.userId === u.id && latest.from === 'admin' && state.section !== 'chat') {
+        showToast('Админаас шинэ зурвас ирлээ');
+      }
+    }
+    initialized = true;
+    refreshLive();
+  });
 }
 
 function applyTheme() {
@@ -524,7 +590,7 @@ function flyToCart(srcEl) {
       { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.05)', opacity: 0.2 }
     ], { duration: 750, easing: 'cubic-bezier(.5,0,.75,.4)' });
     an.onfinish = () => f.remove();
-  } catch (e) { /* animation is optional */ }
+  } catch (e) {}
 }
 
 function bumpCart() {
@@ -704,7 +770,6 @@ function initCatalogTabs() {
     }
   });
 }
-
 
 /* ---------- Ratings & reviews ---------- */
 let reviewProductId = null, reviewRating = 0;
@@ -1053,7 +1118,6 @@ function showToast(msg) {
   setTimeout(() => t.classList.remove('show'), 3000);
 }
 
-
 /* ---------- Auth, orders inbox, chat ---------- */
 
 const $ = id => document.getElementById(id);
@@ -1066,12 +1130,13 @@ function uname(s) {
   return t;
 }
 
-// Demo admin account. Change the password here.
 function seedAdmin() {
+  const adminUser = { id: 'u_admin', role: 'admin', name: 'Админ', username: 'admin', password: 'admin123' };
   if (!state.users.some(u => u.role === 'admin')) {
-    state.users.push({ id: 'u_admin', role: 'admin', name: 'Админ', username: 'admin', password: 'admin123' });
+    state.users.push(adminUser);
     saveState();
   }
+  syncUserToFirebase(adminUser);
 }
 
 function currentUser() { return state.users.find(u => u.id === state.currentUserId) || null; }
@@ -1098,7 +1163,6 @@ function route() {
 }
 function switchView() { route(); }
 
-/* Auth is a popup: it only opens on demand (Нэвтрэх button, checkout, chat) */
 function setAuthMode(mode) {
   const reg = mode === 'register';
   document.querySelectorAll('.auth-tab').forEach(x => x.classList.toggle('active', (x.dataset.auth === 'register') === reg));
@@ -1135,6 +1199,7 @@ function closeAuth(cancelled) {
 function login(u) {
   state.currentUserId = u.id;
   sessionStorage.setItem(SESSION_KEY, u.id);
+  syncUserToFirebase(u);
   $('authError').textContent = '';
   const doOrder = pendingCheckout && u.role === 'user';
   pendingCheckout = false;
@@ -1163,7 +1228,6 @@ function prefillOrder() {
   if (!f.elements.phone.value) f.elements.phone.value = u.phone || '';
 }
 
-/* Admin tabs + orders */
 function showAdminTab(tab) {
   state.adminTab = tab;
   document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1214,14 +1278,18 @@ function toggleOrder(id) {
   renderAdminOrders();
 }
 
-/* Chat */
+/* ---------- Firebase Chat Functions ---------- */
 function sendMsg(userId, from, text, img) {
   text = (text || '').trim();
   if ((!text && !img) || !userId) return;
-  const m = { id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6), userId, from, text, ts: Date.now() };
+  const id = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  const m = { id, userId, from, text, ts: Date.now() };
   if (img) m.img = img;
+
+  // Optimistic local update + Realtime DB write
   state.messages.push(m);
   saveState();
+  set(ref(db, 'messages/' + id), m).catch(err => console.error('Send message error:', err));
 }
 
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
@@ -1230,10 +1298,14 @@ const hhmm = ts => new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', m
 function toggleReaction(id, emoji, me) {
   const m = state.messages.find(x => x.id === id);
   if (!m || m.deleted) return;
-  m.reactions = m.reactions || {};
-  if (m.reactions[me] === emoji) delete m.reactions[me]; else m.reactions[me] = emoji;
-  if (!Object.keys(m.reactions).length) delete m.reactions;
+  m.reactions = { ...(m.reactions || {}) };
+  if (m.reactions[me] === emoji) delete m.reactions[me];
+  else m.reactions[me] = emoji;
+  if (!Object.keys(m.reactions).length) m.reactions = null;
+
   saveState();
+  update(ref(db, 'messages/' + id), { reactions: m.reactions })
+    .catch(err => console.error('Reaction error:', err));
 }
 
 function unsendMsg(id, me) {
@@ -1241,8 +1313,19 @@ function unsendMsg(id, me) {
   if (!m || m.from !== me || m.deleted) return;
   m.deleted = true;
   m.deletedAt = Date.now();
-  delete m.text; delete m.img; delete m.reactions;
+  delete m.text;
+  delete m.img;
+  delete m.reactions;
+
   saveState();
+  set(ref(db, 'messages/' + id), {
+    id: m.id,
+    userId: m.userId,
+    from: m.from,
+    ts: m.ts,
+    deleted: true,
+    deletedAt: m.deletedAt
+  }).catch(err => console.error('Unsend error:', err));
   showToast('Зурвас буцаагдлаа');
 }
 
@@ -1257,9 +1340,10 @@ function reactionsHTML(m, me) {
 }
 
 function renderThread(box, userId, me, other, keep) {
+  if (!box) return;
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const prev = box.scrollTop;
-  const msgs = state.messages.filter(m => m.userId === userId);
+  const msgs = userId ? state.messages.filter(m => m.userId === userId) : [];
   box.innerHTML = msgs.map(m => {
     const mine = m.from === me;
     const side = mine ? 'me' : 'them';
@@ -1363,6 +1447,7 @@ function initAuth() {
     const u = { id: 'u_' + Math.random().toString(36).slice(2), role: 'user', name: String(fd.get('name')).trim(), phone, username, password: fd.get('password') };
     state.users.push(u);
     saveState();
+    syncUserToFirebase(u);
     e.target.reset();
     login(u);
   });
@@ -1415,30 +1500,19 @@ function initAuth() {
     renderAdminChat();
   });
 
-  // Live sync between tabs/windows of the same browser
   window.addEventListener('storage', e => {
     if (e.key !== APP_STORAGE_KEY || !e.newValue) return;
-    const prevOrders = state.orders.length, prevMsgs = state.messages.length;
     try {
       const p = JSON.parse(e.newValue);
       state.orders = p.orders || [];
       state.families = p.families || [];
       state.users = p.users || state.users;
-      state.messages = p.messages || [];
       state.reviews = p.reviews || [];
     } catch (err) { return; }
-    const u = currentUser();
-    if (u && u.role === 'admin') {
-      if (state.orders.length > prevOrders) showToast('Шинэ захиалга ирлээ!');
-      else if (state.messages.length > prevMsgs) showToast('Шинэ зурвас ирлээ');
-    } else if (u && state.messages.length > prevMsgs && state.section !== 'chat') {
-      showToast('Админаас шинэ зурвас ирлээ');
-    }
     refreshLive();
     refreshRatings();
   });
 }
-
 
 /* ---------- Chat tools: emoji + image ---------- */
 
@@ -1497,7 +1571,6 @@ function enhanceChat(form, input, sendImg) {
   form.addEventListener('submit', () => panel.classList.add('hidden'));
 }
 
-// click a chat image to view it large
 document.addEventListener('click', e => {
   const img = e.target.closest('.chat-img');
   if (!img) return;
@@ -1525,24 +1598,26 @@ const app = {
   closeCart,
   toggleTheme
 };
+window.app = app;
 
 /* ---------- Init ---------- */
 
-// Safe listener helper: a missing element can never crash startup
 function on(id, ev, fn) {
   const el = document.getElementById(id);
   if (el) el.addEventListener(ev, fn);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Always remove the loading overlay, even if something below fails
   const overlay = document.getElementById('waterOverlay');
   setTimeout(() => {
-    overlay.classList.add('fade-out');
-    setTimeout(() => { overlay.style.display = 'none'; }, 600);
+    if (overlay) {
+      overlay.classList.add('fade-out');
+      setTimeout(() => { overlay.style.display = 'none'; }, 600);
+    }
   }, 800);
 
   loadState();
+  initFirebaseChatListener();
   renderCartCount();
   renderCartDrawer();
   initCatalogTabs();
@@ -1595,13 +1670,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Order page: confirm button submits the form
   on('checkoutBtn', 'click', (e) => {
     e.preventDefault();
     document.getElementById('orderForm').requestSubmit();
   });
 
-  // Cart drawer: go to order page
   on('drawerCheckout', 'click', (e) => {
     e.preventDefault();
     closeCart();
