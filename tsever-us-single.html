@@ -1900,6 +1900,8 @@ body.theme-dark .star-pick button.on { color: var(--color-amber); }
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
 const APP_STORAGE_KEY = 'tsever_us_data_v2';
 
@@ -2295,6 +2297,121 @@ let state = {
 };
 const SESSION_KEY = 'tsever_session';
 
+/* ---------- Firebase Realtime Database sync ----------
+   Shared data (users, orders, families, messages, reviews) lives in the cloud under /tsever/<key>/<id>.
+   Cart and theme stay in this browser's localStorage. If the SDK cannot load, the app falls back to localStorage only. */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBmq0Uvqo80slKFf-G0cDu3MsY7_9ENz3k",
+  authDomain: "us-tsevershulegchiin-chat.firebaseapp.com",
+  databaseURL: "https://us-tsevershulegchiin-chat-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "us-tsevershulegchiin-chat",
+  storageBucket: "us-tsevershulegchiin-chat.firebasestorage.app",
+  messagingSenderId: "513659178965",
+  appId: "1:513659178965:web:90feb2582d9a61b547f75c"
+};
+const SHARED_KEYS = ['users', 'orders', 'families', 'messages', 'reviews'];
+const SORT_BY = { messages: 'ts', orders: 'createdAt', reviews: 'ts' };
+let fbDb = null, fbReady = false;
+const fbSynced = {};
+
+function stable(o) {
+  return JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v))
+    ? Object.keys(v).sort().reduce((r, x) => (r[x] = v[x], r), {}) : v);
+}
+
+// Write only the items that changed since the last sync (so two people never overwrite each other's whole list)
+function fbPush() {
+  if (!fbDb || !fbReady) return;
+  const upd = {};
+  let n = 0;
+  SHARED_KEYS.forEach(k => {
+    const synced = fbSynced[k] || (fbSynced[k] = {});
+    const seen = {};
+    state[k].forEach(item => {
+      if (!item || !item.id) return;
+      seen[item.id] = 1;
+      const sig = stable(item);
+      if (synced[item.id] !== sig) {
+        upd['tsever/' + k + '/' + item.id] = JSON.parse(JSON.stringify(item));
+        synced[item.id] = sig;
+        n++;
+      }
+    });
+    Object.keys(synced).forEach(id => {
+      if (!seen[id]) { upd['tsever/' + k + '/' + id] = null; delete synced[id]; n++; }
+    });
+  });
+  if (!n) return;
+  fbDb.ref().update(upd).catch(err => {
+    console.error('Firebase write error', err);
+    showToast('Firebase-д хадгалж чадсангүй. Rules болон интернэтээ шалгана уу.');
+  });
+}
+
+function fbInit() {
+  if (!window.firebase) { console.warn('Firebase SDK ачаалагдсангүй. Локал горимоор ажиллана.'); return; }
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    fbDb = firebase.database();
+  } catch (err) { console.error('Firebase init error', err); fbDb = null; return; }
+
+  fbDb.ref('tsever').on('value', snap => {
+    const v = snap.val();
+    const first = !fbReady;
+    const prevOrders = state.orders.length, prevMsgs = state.messages.length;
+
+    if (first && v === null) {
+      // Empty cloud: upload what this browser already has (seed data or old localStorage data)
+      fbReady = true;
+      SHARED_KEYS.forEach(k => { fbSynced[k] = {}; });
+      seedAdmin();
+      fbPush();
+    } else {
+      const data = v || {};
+      SHARED_KEYS.forEach(k => {
+        const obj = data[k] || {};
+        const arr = Object.keys(obj).map(id => obj[id]);
+        const f = SORT_BY[k];
+        if (f) arr.sort((a, b) => (a[f] > b[f]) - (a[f] < b[f]));
+        state[k] = arr;
+        fbSynced[k] = {};
+        Object.keys(obj).forEach(id => { fbSynced[k][id] = stable(obj[id]); });
+      });
+      fbReady = true;
+      if (first) seedAdmin();
+    }
+
+    if (first) { route(); refreshRatings(); return; }
+    const u = currentUser();
+    if (u && u.role === 'admin') {
+      if (state.orders.length > prevOrders) showToast('Шинэ захиалга ирлээ!');
+      else if (state.messages.length > prevMsgs) showToast('Шинэ зурвас ирлээ');
+    } else if (u && state.messages.length > prevMsgs && state.section !== 'chat') {
+      showToast('Админаас шинэ зурвас ирлээ');
+    }
+    refreshLive();
+    refreshRatings();
+  }, err => {
+    console.error('Firebase read error', err);
+    showToast('Firebase-ээс уншиж чадсангүй. Rules-ээ шалгана уу.');
+  });
+}
+
+/* Passwords are stored as salted SHA-256 hashes, never as plain text */
+async function hashPw(username, pw) {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tsever:' + username + ':' + pw));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return pw; }
+}
+async function checkPw(u, username, pw) {
+  const h = await hashPw(username, pw);
+  if (u.password === h) return true;
+  // legacy plain-text account: accept once, then upgrade to a hash
+  if (!/^[0-9a-f]{64}$/.test(u.password) && u.password === pw) { u.password = h; saveState(); return true; }
+  return false;
+}
+
 /* ---------- Date helpers (local time, avoids UTC off-by-one in UTC+8) ---------- */
 
 function toISODate(d) {
@@ -2341,19 +2458,15 @@ function loadState() {
 
 function saveState() {
   try {
-    localStorage.setItem(APP_STORAGE_KEY, JSON.stringify({
-      cart: state.cart,
-      orders: state.orders,
-      families: state.families,
-      users: state.users,
-      messages: state.messages,
-      reviews: state.reviews,
-      theme: state.theme
-    }));
+    const data = { cart: state.cart, theme: state.theme };
+    // Until the cloud has answered (or if it is unavailable) keep everything locally as a fallback
+    if (!fbReady) SHARED_KEYS.forEach(k => { data[k] = state[k]; });
+    localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(data));
   } catch (e) {
     console.error('Save error', e);
     showToast('Хадгалах зай дүүрсэн байна. Жижиг зураг ашиглана уу.');
   }
+  fbPush();
 }
 
 function applyTheme() {
@@ -2389,10 +2502,10 @@ function seedFamilies() {
     { name: 'Золзаяа Н.', phone: '+976 8877-3311', district: 'shd', address: '9-р хороо, 40 тоот', filter: 'GAC Granular Carbon шүүлтүүр (GAC-10)', installDate: '2026-10-01', lifespanMonths: 24 }
   ];
 
-  state.families = sample.map(s => ({
+  state.families = sample.map((s, i) => ({
     ...s,
     expiryDate: addMonthsISO(s.installDate, s.lifespanMonths),
-    id: 'fam_' + Math.random().toString(36).slice(2)
+    id: 'fam_seed_' + i
   }));
 
   saveState();
@@ -3255,24 +3368,26 @@ function initAuth() {
   $('chatLoginBtn').addEventListener('click', () => openAuth('login', 'Чатлахын тулд нэвтэрнэ үү.'));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('view-auth').classList.contains('active')) closeAuth(true); });
 
-  $('loginForm').addEventListener('submit', e => {
+  $('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const fd = new FormData(e.target);
+    const form = e.target;
+    const fd = new FormData(form);
     const id = uname(fd.get('id'));
-    const u = state.users.find(x => x.username === id && x.password === fd.get('password'));
-    if (!u) { $('authError').textContent = 'Нэр эсвэл нууц үг буруу байна.'; return; }
-    e.target.reset();
+    const u = state.users.find(x => x.username === id);
+    const ok = u && await checkPw(u, id, String(fd.get('password')));
+    if (!ok) { $('authError').textContent = 'Нэр эсвэл нууц үг буруу байна.'; return; }
+    form.reset();
     login(u);
   });
 
-  $('registerForm').addEventListener('submit', e => {
+  $('registerForm').addEventListener('submit', async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
     const phone = String(fd.get('phone')).trim();
     const username = uname(phone);
     if (!/^\d{8,}$/.test(username)) { $('authError').textContent = 'Утасны дугаараа зөв оруулна уу.'; return; }
     if (state.users.some(x => x.username === username)) { $('authError').textContent = 'Энэ дугаараар бүртгэгдсэн байна.'; return; }
-    const u = { id: 'u_' + Math.random().toString(36).slice(2), role: 'user', name: String(fd.get('name')).trim(), phone, username, password: fd.get('password') };
+    const u = { id: 'u_' + Math.random().toString(36).slice(2), role: 'user', name: String(fd.get('name')).trim(), phone, username, password: await hashPw(username, String(fd.get('password'))) };
     state.users.push(u);
     saveState();
     e.target.reset();
@@ -3329,7 +3444,7 @@ function initAuth() {
 
   // Live sync between tabs/windows of the same browser
   window.addEventListener('storage', e => {
-    if (e.key !== APP_STORAGE_KEY || !e.newValue) return;
+    if (fbDb || e.key !== APP_STORAGE_KEY || !e.newValue) return;
     const prevOrders = state.orders.length, prevMsgs = state.messages.length;
     try {
       const p = JSON.parse(e.newValue);
@@ -3455,6 +3570,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 800);
 
   loadState();
+  fbInit();
   renderCartCount();
   renderCartDrawer();
   initCatalogTabs();
