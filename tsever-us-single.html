@@ -2,7 +2,8 @@
 <html lang="mn">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0284C7">
   <title>Цэвэр Ус Сервис | Улаанбаатарын шүүлтүүрийн үйлчилгээ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -69,45 +70,90 @@ input, select, textarea { font-family: inherit; }
 
 .container { max-width: 1200px; margin: 0 auto; padding: 0 1.5rem; }
 
-/* Water Filling Overlay */
+/* Water intro: drop -> ripples -> flood -> logo -> water lifts away */
 .water-overlay {
   position: fixed;
   inset: 0;
   z-index: 9999;
   background: var(--color-white);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  transition: opacity 0.6s ease-out;
+  will-change: transform;
+  animation: woFailsafe 0.01s linear 4.5s forwards;
 }
-
-.water-overlay .water-wave {
-  width: 100%;
-  height: 200px;
-  position: absolute;
-  bottom: -50px;
-  left: 0;
-}
-
-.water-fill-progress {
-  position: absolute;
-  bottom: -60px;
-  width: 100%;
-  height: 60px;
-  background: linear-gradient(to bottom, transparent, var(--color-ocean));
-  animation: waterRise 1.2s ease-out forwards;
-}
-
-@keyframes waterRise {
-  from { transform: translateY(100%); }
-  to { transform: translateY(-200px); }
-}
-
 .water-overlay.fade-out {
-  opacity: 0;
+  transform: translateY(calc(-100% - 70px));
+  transition: transform 0.9s cubic-bezier(0.65, 0, 0.35, 1);
   pointer-events: none;
+}
+@keyframes woFailsafe { to { visibility: hidden; pointer-events: none; } }
+
+.wo-drop {
+  position: absolute; left: 50%; top: 50%;
+  width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  background: linear-gradient(135deg, #38BDF8, #0284C7);
+  border-radius: 0 50% 50% 50%;
+  transform: rotate(45deg);
+  animation: woDrop 0.7s cubic-bezier(0.5, 0, 0.9, 0.6) 0.1s both;
+}
+@keyframes woDrop {
+  0%   { transform: translateY(-55vh) rotate(45deg); opacity: 1; }
+  75%  { transform: translateY(0) rotate(45deg) scale(1); opacity: 1; }
+  100% { transform: translateY(0) rotate(45deg) scale(0); opacity: 0; }
+}
+
+.wo-ripples i {
+  position: absolute; left: 50%; top: 50%;
+  width: 420px; height: 420px; margin: -210px 0 0 -210px;
+  border: 2px solid var(--color-ocean);
+  border-radius: 50%;
+  opacity: 0;
+  animation: woRipple 1.2s ease-out both;
+}
+.wo-ripples i:nth-child(1) { animation-delay: 0.7s; }
+.wo-ripples i:nth-child(2) { animation-delay: 0.85s; }
+.wo-ripples i:nth-child(3) { animation-delay: 1s; }
+@keyframes woRipple {
+  0%   { transform: scale(0.04); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.wo-water {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 100%;
+  transform: translateY(calc(100% + 80px));
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: woRise 1s cubic-bezier(0.45, 0.05, 0.2, 1) 0.65s forwards;
+}
+@keyframes woRise { to { transform: translateY(0); } }
+.wo-body { position: absolute; inset: 0; background: linear-gradient(180deg, #0284C7 0%, #0369A1 100%); }
+.wo-wave-clip { position: absolute; left: 0; right: 0; top: -79px; height: 80px; overflow: hidden; }
+.wo-wave { display: block; width: 100%; height: 80px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 80' preserveAspectRatio='none'%3E%3Cpath d='M0,40 C150,0 450,80 600,40 L600,80 L0,80 Z' fill='%230284C7'/%3E%3C/svg%3E") repeat-x 0 0 / 600px 80px; animation: woWaveBg 2s linear infinite; }
+.wo-wave-clip.back { top: -92px; opacity: 0.45; }
+.wo-wave-clip.back .wo-wave { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 80' preserveAspectRatio='none'%3E%3Cpath d='M0,40 C150,0 450,80 600,40 L600,80 L0,80 Z' fill='%2338BDF8'/%3E%3C/svg%3E"); animation-duration: 3.2s; animation-direction: reverse; }
+@keyframes woWaveBg { to { background-position-x: -600px; } }
+
+.wo-edge { position: absolute; left: 0; right: 0; top: 100%; height: 70px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 70' preserveAspectRatio='none'%3E%3Cpath d='M0,0 L600,0 L600,30 C450,70 150,-10 0,30 Z' fill='%230369A1'/%3E%3C/svg%3E") repeat-x 0 0 / 600px 70px; animation: woWaveBg 2s linear infinite; }
+
+.wo-logo {
+  position: absolute; left: 0; right: 0; top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-family: 'Montserrat', sans-serif;
+  font-size: clamp(1.6rem, 6vw, 2.6rem);
+  font-weight: 700;
+  color: #FFFFFF;
+  padding: 0 1rem;
+  opacity: 0;
+  animation: woLogo 0.6s ease-out 1.15s forwards;
+}
+.wo-logo b { color: #BAE6FD; }
+.wo-logo small { display: block; margin-top: 0.5rem; font-family: 'Inter', sans-serif; font-size: 0.9rem; font-weight: 400; opacity: 0.85; letter-spacing: 0.04em; }
+@keyframes woLogo {
+  from { opacity: 0; transform: translateY(-30%) scale(0.92); }
+  to   { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-overlay { display: none; }
 }
 
 /* Top Toggle */
@@ -1483,17 +1529,137 @@ body.theme-dark .star.on { color: var(--color-amber); }
 body.theme-dark .star.half { background: linear-gradient(90deg, var(--color-amber) 50%, #475569 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 body.theme-dark .star-pick button { color: #475569; }
 body.theme-dark .star-pick button.on { color: var(--color-amber); }
+
+/* ===================== Responsive: phone + tablet ===================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+img, svg, video { max-width: 100%; }
+body { min-height: 100vh; min-height: 100dvh; }
+.container { padding-left: max(1.5rem, env(safe-area-inset-left)); padding-right: max(1.5rem, env(safe-area-inset-right)); }
+.header { padding-top: env(safe-area-inset-top); }
+.toast { bottom: max(2rem, calc(env(safe-area-inset-bottom) + 1rem)); max-width: calc(100% - 2rem); text-align: center; }
+.table-wrapper { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.category-tabs { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.category-tabs::-webkit-scrollbar { display: none; }
+.cart-drawer-panel { height: 100vh; height: 100dvh; }
+.review-panel, .modal-panel { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+.nav-links.open { max-height: calc(100dvh - 64px); overflow-y: auto; }
+@media (hover: none) and (pointer: coarse) {
+  .btn, .tab-btn, .toggle-btn, .nav-link, .cart-btn, .login-btn, .logout-btn, .action-btn, .auth-tab, .admin-tab, .chat-tool { min-height: 44px; }
+  .theme-mini, .close-cart, .close-modal, .auth-close, .mobile-menu-btn { min-width: 44px; min-height: 44px; }
+  .product-card:hover, .feature-card:hover, .kpi-card:hover { transform: none; }
+}
+
+/* ---- Tablet: 769px - 1024px ---- */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .container { padding-left: 2rem; padding-right: 2rem; }
+  .nav-links { gap: 1.1rem; }
+  .nav-link { font-size: 0.875rem; }
+  .logo { font-size: 1.25rem; }
+  .header-actions { gap: 0.6rem; }
+  .user-chip { max-width: 90px; }
+  .hero { gap: 1.5rem; padding-top: 3.5rem; padding-bottom: 3.5rem; }
+  .water-drop { width: 220px; height: 270px; }
+  .water-drop--2 { width: 150px; height: 190px; }
+  .water-drop--3 { width: 100px; height: 125px; }
+  .product-grid { grid-template-columns: repeat(2, 1fr); }
+  .order-layout { grid-template-columns: 1fr; }
+  .order-summary-card { position: static; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .admin-chat { grid-template-columns: 220px 1fr; }
+  .admin-table th, .admin-table td { padding: 0.75rem 0.6rem; }
+}
+
+/* ---- Phone / small tablet: up to 768px ---- */
+@media (max-width: 768px) {
+  .container { padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right)); }
+  .header-inner { height: 60px; gap: 0.5rem; }
+  .logo { font-size: 1.15rem; white-space: nowrap; }
+  .header-actions { gap: 0.4rem; margin-left: auto; }
+  .nav-links { top: calc(60px + env(safe-area-inset-top)); }
+  .logout-btn, .login-btn { padding: 0.45rem 0.7rem; font-size: 0.8rem; white-space: nowrap; }
+  .admin-btn { padding: 0.45rem 0.7rem; }
+  .cart-btn { padding: 0.4rem 0.5rem; }
+
+  .hero { padding-top: 1.5rem; padding-bottom: 2rem; gap: 1rem; }
+  .hero-title { font-size: clamp(1.5rem, 6.5vw, 2rem); }
+  .hero-sub { font-size: 1rem; }
+  .hero-visual { min-height: 220px; }
+  .water-drop { width: 150px; height: 190px; }
+  .water-drop--2 { width: 105px; height: 135px; right: 8%; }
+  .water-drop--3 { width: 75px; height: 95px; left: 10%; }
+  .btn-large { padding: 0.9rem 1.5rem; font-size: 1rem; width: 100%; max-width: 360px; }
+
+  .feature-grid { grid-template-columns: 1fr; gap: 1rem; margin: 1.5rem 0; }
+  .feature-card { padding: 1.25rem; }
+  .page-header { margin-top: 1.25rem; margin-bottom: 1.25rem; }
+  .page-header h2, .admin-header h1 { font-size: 1.4rem; }
+  .product-grid { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+
+  .order-form { padding: 1.25rem; }
+  .form-group input, .form-group select, .form-group textarea,
+  .filter-group select, .filter-group input, .chat-form input,
+  .auth-card .input-wrap input { font-size: 16px; } /* stops iOS zoom on focus */
+
+  .admin-header { flex-wrap: wrap; gap: 0.75rem; }
+  .admin-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-left: -1rem; margin-right: -1rem; padding: 0 1rem 0.25rem; }
+  .admin-tabs::-webkit-scrollbar { display: none; }
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+  .admin-table { min-width: 640px; }
+
+  .chat-box { height: calc(100dvh - 260px); min-height: 360px; max-height: 560px; }
+  .msg { max-width: 88%; }
+  .chat-img { max-width: 180px; }
+  .theme-toggle { bottom: max(0.75rem, env(safe-area-inset-bottom)); left: max(0.75rem, env(safe-area-inset-left)); opacity: 0.9; }
+
+  .cart-drawer-header, .cart-items { padding: 1rem; }
+  .modal-panel { width: calc(100% - 1.5rem); }
+  .modal-header, .modal-body, .modal-footer { padding: 1rem; }
+  .review-panel { padding: 1.1rem; }
+
+  .auth-panel { padding: 3.5rem 1.25rem 2rem; align-items: flex-start; }
+  .auth-card h2 { font-size: 1.5rem; }
+}
+
+/* ---- Small phones: up to 480px ---- */
+@media (max-width: 480px) {
+  .logo { font-size: 1.05rem; }
+  .product-grid { grid-template-columns: 1fr; }
+  .kpi-card .kpi-label { font-size: 0.8rem; }
+  .form-row { gap: 0; }
+  .cart-drawer-panel { max-width: 100%; border-left: none; }
+  .order-summary-head { flex-wrap: wrap; }
+  .admin-actions, .modal-footer { flex-wrap: wrap; }
+  .modal-footer .btn { flex: 1 1 auto; }
+}
+@media (max-width: 360px) {
+  .logo { font-size: 0.95rem; }
+  .header-actions .login-btn { padding: 0.4rem 0.55rem; }
+  .kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* ---- Phone in landscape (short screens) ---- */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero { padding-top: 1rem; padding-bottom: 1rem; }
+  .hero-visual { min-height: 160px; }
+  .water-drop { width: 110px; height: 140px; }
+  .chat-box { height: calc(100dvh - 120px); min-height: 240px; }
+  .auth-split { min-height: auto; }
+}
 </style>
 </head>
 <body class="theme-light">
 
   <!-- Water Filling Overlay (initial load) -->
-  <div id="waterOverlay" class="water-overlay">
-    <svg class="water-wave" viewBox="0 0 1200 200" preserveAspectRatio="none">
-      <path d="M0,160 C150,220 350,100 500,160 C650,220 850,100 1000,160 C1150,220 1200,100 1200,160 L1200,200 L0,200 Z" fill="#0284C7"></path>
-      <path d="M0,180 C150,240 350,120 500,180 C650,240 850,120 1000,180 C1150,240 1200,120 1200,180 L1200,200 L0,200 Z" fill="#38BDF8" opacity="0.7"></path>
-    </svg>
-    <div class="water-fill-progress" id="waterFillProgress"></div>
+  <div id="waterOverlay" class="water-overlay" aria-hidden="true">
+    <div class="wo-ripples"><i></i><i></i><i></i></div>
+    <div class="wo-drop"></div>
+    <div class="wo-water" id="waterFillProgress">
+      <div class="wo-wave-clip back"><div class="wo-wave"></div></div>
+      <div class="wo-wave-clip"><div class="wo-wave"></div></div>
+      <div class="wo-body"></div>
+    </div>
+    <div class="wo-logo">💧 Цэвэр<b>Ус</b> Сервис<small>Улаанбаатарын шүүлтүүрийн үйлчилгээ</small></div>
+    <div class="wo-edge"></div>
   </div>
 
   <!-- Theme toggle (floating) -->
@@ -2207,10 +2373,38 @@ function productArt(p) {
         R(176, 226, 48, 26, grad(STEEL), 5) + R(176, 40, 48, 14, grad(STEEL), 5) + R(196, 252, 8, 16, grad(STEEL), 2);
       break;
     case 'p9':
-      body = '<path d="M150 70 L250 70 L262 235 Q262 252 245 252 L155 252 Q138 252 138 235 Z" fill="' + grad(GLASS) + '" opacity=".92"/>' +
-        '<path d="M141 160 L259 160 L262 235 Q262 252 245 252 L155 252 Q138 252 138 235 Z" fill="#38bdf8" opacity=".5"/>' +
-        '<path d="M258 95 Q312 95 312 150 Q312 205 256 205" fill="none" stroke="#0ea5e9" stroke-width="14" stroke-linecap="round"/>' +
-        R(144, 54, 112, 20, grad(BLUE), 8) + R(188, 44, 24, 14, grad(BLUE), 5) + R(160, 82, 7, 150, '#fff', 3, 'opacity=".55"');
+      body = '<ellipse cx="200" cy="262" rx="82" ry="7" fill="#0369a1" opacity=".12"/>' +
+        /* handle */
+        '<path d="M268 86 Q326 86 326 150 Q326 214 270 212" fill="none" stroke="' + grad(BLUE, true) + '" stroke-width="16" stroke-linecap="round"/>' +
+        '<path d="M270 90 Q316 92 316 150 Q316 208 268 206" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".45"/>' +
+        /* spout */
+        '<path d="M140 66 Q120 64 104 46 Q126 50 150 58 Z" fill="' + grad(GLASS) + '" stroke="#7dd3fc" stroke-width="1.5"/>' +
+        /* body */
+        '<path d="M136 66 L264 66 L272 236 Q272 258 250 258 L150 258 Q128 258 128 236 Z" fill="' + grad(GLASS) + '" stroke="#7dd3fc" stroke-width="2"/>' +
+        /* filtered water in the lower tank */
+        '<path d="M129 176 Q165 168 200 176 T271 174 L272 236 Q272 258 250 258 L150 258 Q128 258 128 236 Z" fill="#38bdf8" opacity=".55"/>' +
+        '<path d="M129 176 Q165 168 200 176 T271 174" fill="none" stroke="#fff" stroke-width="2" opacity=".7"/>' +
+        /* upper reservoir with unfiltered water */
+        '<path d="M144 88 L256 88 L250 150 L150 150 Z" fill="#bae6fd" opacity=".75" stroke="#fff" stroke-width="1.5"/>' +
+        '<path d="M144 104 Q172 98 200 104 T256 102 L254 120 L146 120 Z" fill="#7dd3fc" opacity=".45"/>' +
+        /* filter cartridge */
+        R(182, 96, 36, 92, grad(WHITE), 10) +
+        [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return R(182, 106 + i * 9, 36, 1.4, '#94a3b8', 0, 'opacity=".45"'); }).join('') +
+        R(180, 180, 40, 12, grad(BLUE), 5) + R(180, 90, 40, 10, grad(BLUE), 5) +
+        /* drops falling from the cartridge */
+        '<circle cx="200" cy="203" r="3" fill="#38bdf8"/><circle cx="196" cy="216" r="2.2" fill="#7dd3fc"/><circle cx="205" cy="228" r="2.6" fill="#38bdf8" opacity=".8"/>' +
+        /* bubbles */
+        '<circle cx="152" cy="214" r="4" fill="#fff" opacity=".55"/><circle cx="158" cy="232" r="2.5" fill="#fff" opacity=".5"/><circle cx="246" cy="222" r="3.5" fill="#fff" opacity=".5"/><circle cx="240" cy="240" r="2.2" fill="#fff" opacity=".45"/>' +
+        /* label */
+        R(148, 232, 104, 20, '#fff', 8, 'opacity=".9"') +
+        '<text x="200" y="246" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#0284c7" text-anchor="middle">1 L</text>' +
+        /* volume ticks */
+        [0, 1, 2, 3].map(function (i) { return R(256, 186 + i * 12, i % 2 ? 8 : 14, 1.6, '#0284c7', 0, 'opacity=".5"'); }).join('') +
+        /* lid with fill flap */
+        R(130, 52, 140, 20, grad(BLUE), 9) + R(150, 40, 100, 16, grad(BLUE), 7) + R(176, 32, 48, 12, grad(['#e0f2fe', '#7dd3fc', '#0284c7']), 6) +
+        R(140, 55, 120, 3, '#fff', 1.5, 'opacity=".5"') +
+        /* glass highlights */
+        R(138, 84, 7, 150, '#fff', 3.5, 'opacity=".55"') + R(150, 84, 3, 70, '#fff', 1.5, 'opacity=".35"');
       break;
     case 'p10':
       body = '<ellipse cx="200" cy="105" rx="92" ry="30" fill="' + grad(STEEL) + '"/><ellipse cx="200" cy="100" rx="82" ry="22" fill="#e5e7eb"/>' + dots(130, 88, 140, 24, '#6b7280', 22, 3) +
@@ -3566,8 +3760,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const overlay = document.getElementById('waterOverlay');
   setTimeout(() => {
     overlay.classList.add('fade-out');
-    setTimeout(() => { overlay.style.display = 'none'; }, 600);
-  }, 800);
+    setTimeout(() => { overlay.style.display = 'none'; }, 950);
+  }, 1900);
 
   loadState();
   fbInit();
