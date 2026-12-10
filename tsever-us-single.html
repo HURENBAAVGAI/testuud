@@ -1645,6 +1645,79 @@ body { min-height: 100vh; min-height: 100dvh; }
   .chat-box { height: calc(100dvh - 120px); min-height: 240px; }
   .auth-split { min-height: auto; }
 }
+/* ===== Keyboard hints, search, favourites, image zoom ===== */
+.key-hint {
+  display: inline-block; margin-left: 0.4rem; min-width: 1.25rem; padding: 0 0.3rem;
+  font: 600 0.68rem/1.25rem 'Inter', sans-serif; text-align: center;
+  color: var(--color-slate); background: var(--color-gray);
+  border: 1px solid var(--color-border); border-bottom-width: 2px; border-radius: 5px;
+  vertical-align: middle; transition: var(--transition);
+}
+.nav-link.active .key-hint, .nav-link:hover .key-hint { color: var(--color-ocean); border-color: var(--color-ocean); }
+@media (hover: none), (max-width: 900px) { .key-hint { display: none; } }
+
+.catalog-tools { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
+.catalog-search { position: relative; flex: 1; max-width: 460px; }
+.catalog-search input {
+  width: 100%; padding: 0.7rem 2.4rem 0.7rem 2.5rem; font-size: 0.95rem;
+  color: var(--color-dark); background: var(--color-gray);
+  border: 1.5px solid var(--color-border); border-radius: 12px; outline: none;
+  transition: var(--transition); -webkit-appearance: none; appearance: none;
+}
+.catalog-search input:focus { border-color: var(--color-ocean); box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15); }
+.catalog-search input::-webkit-search-cancel-button { display: none; }
+.catalog-search .s-ico { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); font-size: 1rem; opacity: 0.6; pointer-events: none; }
+.catalog-search .s-clear {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  width: 30px; height: 30px; border-radius: 50%; font-size: 1.2rem; line-height: 1;
+  color: var(--color-slate); display: none;
+}
+.catalog-search .s-clear:hover { background: var(--color-border); }
+.catalog-search.has-text .s-clear { display: block; }
+.catalog-search kbd { position: absolute; right: 0.7rem; top: 50%; transform: translateY(-50%); }
+.catalog-search.has-text kbd, .catalog-search input:focus ~ kbd { display: none; }
+.catalog-empty { grid-column: 1 / -1; text-align: center; padding: 3rem 1rem; color: var(--color-slate); }
+.catalog-empty b { display: block; font-size: 1.05rem; color: var(--color-dark); margin-bottom: 0.25rem; }
+.fav-count { display: inline-block; min-width: 1.2rem; margin-left: 0.25rem; padding: 0 0.35rem; border-radius: 10px; font-size: 0.72rem; background: rgba(239, 68, 68, 0.15); color: var(--color-red); }
+.tab-btn.active .fav-count { background: rgba(255, 255, 255, 0.25); color: #fff; }
+.fav-count:empty, .fav-count[data-n="0"] { display: none; }
+
+.heart-btn, .zoom-btn {
+  position: absolute; z-index: 6; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; color: #64748B;
+  background: rgba(255, 255, 255, 0.92); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+  transition: transform 0.2s ease, color 0.2s ease, background 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+body.theme-dark .heart-btn, body.theme-dark .zoom-btn { background: rgba(15, 23, 42, 0.85); color: #CBD5E1; }
+.heart-btn { top: 0.6rem; right: 0.6rem; }
+.zoom-btn { bottom: 0.6rem; right: 0.6rem; font-size: 1rem; opacity: 0; }
+.product-card:hover .zoom-btn, .zoom-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .zoom-btn { opacity: 1; } }
+.heart-btn:hover, .zoom-btn:hover { transform: scale(1.1); }
+.heart-btn:active, .zoom-btn:active { transform: scale(0.94); }
+.heart-btn svg { width: 20px; height: 20px; fill: transparent; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: fill 0.2s ease; }
+.heart-btn[aria-pressed="true"] { color: var(--color-red); }
+.heart-btn[aria-pressed="true"] svg { fill: currentColor; }
+.heart-btn.pop svg { animation: heartPop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes heartPop { 0% { transform: scale(0.7); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.product-image-container img.p-img { cursor: zoom-in; }
+
+.zoom-box { position: fixed; inset: 0; z-index: 3000; background: rgba(2, 6, 23, 0.92); display: flex; flex-direction: column; animation: zoomIn 0.2s ease-out; }
+@keyframes zoomIn { from { opacity: 0; } to { opacity: 1; } }
+.zoom-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.zoom-stage.zoomed { cursor: grab; }
+.zoom-stage.dragging { cursor: grabbing; }
+.zoom-img { max-width: 92vw; max-height: 78vh; border-radius: 10px; background: #fff; transform-origin: center center; will-change: transform; -webkit-user-drag: none; }
+.zoom-bar { position: absolute; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 0.25rem; padding: 0.35rem; border-radius: 999px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(6px); }
+.zoom-bar button { width: 40px; height: 40px; border-radius: 50%; color: #fff; font-size: 1.25rem; line-height: 1; }
+.zoom-bar button:hover { background: rgba(255, 255, 255, 0.15); }
+.zoom-pct { min-width: 3.4rem; text-align: center; color: #E2E8F0; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.zoom-close { position: absolute; top: max(0.75rem, env(safe-area-inset-top)); right: 0.75rem; width: 44px; height: 44px; border-radius: 50%; color: #fff; font-size: 1.6rem; background: rgba(15, 23, 42, 0.7); z-index: 2; }
+.zoom-help { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: 1rem; color: #94A3B8; font-size: 0.8rem; pointer-events: none; }
+@media (hover: none) { .zoom-help { display: none; } }
+@media (prefers-reduced-motion: reduce) { .heart-btn.pop svg, .zoom-box { animation: none; } }
+
 </style>
 </head>
 <body class="theme-light">
@@ -1789,12 +1862,21 @@ body { min-height: 100vh; min-height: 100dvh; }
           <h2>Шүүлтүүрүүд</h2>
           <p>Танай хэрэгцээнд тохирох шүүлтүүрээ сонгоно уу.</p>
         </div>
+        <div class="catalog-tools">
+          <div class="catalog-search" id="catalogSearchWrap" role="search">
+            <span class="s-ico" aria-hidden="true">🔍</span>
+            <input type="search" id="catalogSearch" placeholder="Шүүлтүүр хайх (нэр, загвар, хлор, зэв...)" autocomplete="off" spellcheck="false" aria-label="Шүүлтүүр хайх">
+            <button type="button" class="s-clear" id="catalogSearchClear" aria-label="Хайлт арилгах">×</button>
+            <kbd class="key-hint" aria-hidden="true">/</kbd>
+          </div>
+        </div>
         <div class="category-tabs" id="categoryTabs">
           <button class="tab-btn active" data-cat="all">Бүгд</button>
           <button class="tab-btn" data-cat="pre">Анхан шатны шүүлтүүр</button>
           <button class="tab-btn" data-cat="ro">RO мембран</button>
           <button class="tab-btn" data-cat="mineral">Эрдэсжүүлэгч</button>
           <button class="tab-btn" data-cat="accessory">Иж бүрдэл</button>
+          <button class="tab-btn" data-cat="fav">❤ Таалагдсан<span class="fav-count" id="favCount" data-n="0"></span></button>
         </div>
         <div class="product-grid" id="productGrid"></div>
       </div>
@@ -2867,10 +2949,60 @@ function closeCart() {
 
 /* ---------- Catalog ---------- */
 
-function renderCatalog(filterCat = 'all') {
+/* ---------- Favourites (heart) ---------- */
+const LIKES_KEY = 'tsever_likes_v1';
+const likes = new Set();
+try { JSON.parse(localStorage.getItem(LIKES_KEY) || '[]').forEach(id => likes.add(id)); } catch (e) {}
+function saveLikes() { try { localStorage.setItem(LIKES_KEY, JSON.stringify([...likes])); } catch (e) {} }
+const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+function heartHTML(id) {
+  const on = likes.has(id);
+  return '<button type="button" class="heart-btn" data-pid="' + id + '" aria-pressed="' + on + '" aria-label="' +
+    (on ? 'Таалагдсанаас хасах' : 'Таалагдсанд нэмэх') + '">' + HEART_SVG + '</button>';
+}
+// Explicit on/off state (never a counter) so rapid clicks can only flip between liked and not liked
+function setLike(id, on) {
+  if (on) likes.add(id); else likes.delete(id);
+  saveLikes();
+  document.querySelectorAll('.heart-btn[data-pid="' + id + '"]').forEach(b => {
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Таалагдсанаас хасах' : 'Таалагдсанд нэмэх');
+    b.classList.remove('pop'); void b.offsetWidth; if (on) b.classList.add('pop');
+  });
+  updateFavCount();
+  if (catCur === 'fav' && !on) setTimeout(() => { if (catCur === 'fav' && !likes.has(id)) renderCatalog(); }, 350);
+}
+function updateFavCount() {
+  const el = document.getElementById('favCount');
+  if (el) { el.dataset.n = likes.size; el.textContent = likes.size || ''; }
+}
+
+/* ---------- Search + filter state ---------- */
+let catCur = 'all', catQuery = '';
+function searchText(p) {
+  return [p.name, p.model, p.desc, (p.removes || []).join(' '), (p.specs || []).join(' '), p.compatible].join(' ').toLowerCase();
+}
+
+function renderCatalog(filterCat) {
+  if (filterCat !== undefined) catCur = filterCat;
   const grid = document.getElementById('productGrid');
   grid.innerHTML = '';
-  const filtered = filterCat === 'all' ? PRODUCTS : PRODUCTS.filter(p => p.category === filterCat);
+  const words = catQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = PRODUCTS.filter(p => {
+    const catOk = catCur === 'all' || (catCur === 'fav' ? likes.has(p.id) : p.category === catCur);
+    if (!catOk) return false;
+    if (!words.length) return true;
+    const hay = searchText(p);
+    return words.every(w => hay.includes(w));
+  });
+  updateFavCount();
+  if (!filtered.length) {
+    const msg = catCur === 'fav' && !words.length
+      ? '<b>Таалагдсан бараа алга</b>Барааны зураг дээрх ❤ товчийг дарж хадгалаарай.'
+      : '<b>Илэрц олдсонгүй</b>Өөр үгээр хайж үзнэ үү' + (catCur !== 'all' ? ' эсвэл “Бүгд” ангилал руу шилжинэ үү.' : '.');
+    grid.innerHTML = '<div class="catalog-empty">' + msg + '</div>';
+    return;
+  }
   filtered.forEach((p, idx) => {
     const el = document.createElement('div');
     el.className = 'product-card';
@@ -2882,6 +3014,8 @@ function renderCatalog(filterCat = 'all') {
       '<div class="product-image-container">' +
       imgTag(p, 'p-img', p.name) +
       flowFxHTML() +
+      heartHTML(p.id) +
+      '<button type="button" class="zoom-btn" aria-label="Зургийг томруулах">🔍</button>' +
       '</div>' +
       '<div class="product-content">' +
       '<h3>' + p.name + '</h3>' +
@@ -2916,13 +3050,228 @@ window.toggleCardFlip = function (btn) {
 
 function initCatalogTabs() {
   document.getElementById('categoryTabs').addEventListener('click', (e) => {
-    if (e.target.classList.contains('tab-btn')) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      e.target.classList.add('active');
-      renderCatalog(e.target.dataset.cat);
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    document.querySelectorAll('#categoryTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCatalog(btn.dataset.cat);
+  });
+
+  // Hearts and image zoom (event delegation, survives re-render)
+  document.getElementById('productGrid').addEventListener('click', (e) => {
+    const heart = e.target.closest('.heart-btn');
+    if (heart) {
+      e.stopPropagation();
+      const id = heart.dataset.pid;
+      const on = !likes.has(id);
+      setLike(id, on);
+      if (on) showToast('❤ Таалагдсанд нэмлээ');
+      return;
+    }
+    const z = e.target.closest('.zoom-btn, img.p-img');
+    if (z) {
+      const img = z.matches('img') ? z : z.closest('.product-image-container').querySelector('img.p-img');
+      if (img) openZoom(img.currentSrc || img.src, img.alt);
     }
   });
+
+  // Search
+  const input = document.getElementById('catalogSearch');
+  const wrap = document.getElementById('catalogSearchWrap');
+  const clear = document.getElementById('catalogSearchClear');
+  let timer = null;
+  input.addEventListener('input', () => {
+    wrap.classList.toggle('has-text', !!input.value);
+    clearTimeout(timer);
+    timer = setTimeout(() => { catQuery = input.value.trim(); renderCatalog(); }, 150);
+  });
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { ev.preventDefault(); if (input.value) clear.click(); else input.blur(); }
+  });
+  clear.addEventListener('click', () => {
+    input.value = ''; catQuery = ''; wrap.classList.remove('has-text'); renderCatalog(); input.focus();
+  });
+  updateFavCount();
 }
+
+/* ---------- Image zoom (wheel / pinch / drag / double tap, keys + - 0 Esc) ---------- */
+function closeZoom() {
+  const box = document.querySelector('.zoom-box');
+  if (!box) return;
+  box._cleanup && box._cleanup();
+  box.remove();
+}
+function openZoom(src, alt) {
+  closeZoom();
+  const prevFocus = document.activeElement;
+  const box = document.createElement('div');
+  box.className = 'zoom-box';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', alt || 'Зураг томруулах');
+  box.innerHTML =
+    '<div class="zoom-stage"><img class="zoom-img" draggable="false" alt=""></div>' +
+    '<div class="zoom-help">Дугуй / хуруугаар томруулна · Esc хаана</div>' +
+    '<button type="button" class="zoom-close" data-z="close" aria-label="Хаах">×</button>' +
+    '<div class="zoom-bar">' +
+      '<button type="button" data-z="out" aria-label="Жижигрүүлэх">−</button>' +
+      '<span class="zoom-pct">100%</span>' +
+      '<button type="button" data-z="in" aria-label="Томруулах">+</button>' +
+      '<button type="button" data-z="reset" aria-label="Анхны хэмжээ">⟲</button>' +
+    '</div>';
+  const stage = box.querySelector('.zoom-stage');
+  const img = box.querySelector('.zoom-img');
+  const pct = box.querySelector('.zoom-pct');
+  img.src = src;
+  img.alt = alt || '';
+  const MIN = 1, MAX = 6;
+  let sc = 1, tx = 0, ty = 0;
+  const pts = new Map();
+  let moved = 0, pinchDist = 0, startedOnImg = false;
+
+  function clamp() {
+    if (sc <= 1) { tx = 0; ty = 0; return; }
+    const r = stage.getBoundingClientRect();
+    const mx = Math.max(0, (img.offsetWidth * sc - r.width) / 2) + 40;
+    const my = Math.max(0, (img.offsetHeight * sc - r.height) / 2) + 40;
+    tx = Math.max(-mx, Math.min(mx, tx));
+    ty = Math.max(-my, Math.min(my, ty));
+  }
+  function apply() {
+    clamp();
+    img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')';
+    pct.textContent = Math.round(sc * 100) + '%';
+    stage.classList.toggle('zoomed', sc > 1);
+  }
+  // zoom keeping the point (cx, cy) (relative to stage centre) under the cursor
+  function zoomTo(ns, cx, cy) {
+    ns = Math.max(MIN, Math.min(MAX, ns));
+    const k = ns / sc;
+    tx = cx - (cx - tx) * k;
+    ty = cy - (cy - ty) * k;
+    sc = ns;
+    apply();
+  }
+  const rel = (x, y) => { const r = stage.getBoundingClientRect(); return [x - r.left - r.width / 2, y - r.top - r.height / 2]; };
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const [cx, cy] = rel(e.clientX, e.clientY);
+    zoomTo(sc * Math.exp(-e.deltaY * 0.0018), cx, cy);
+  }, { passive: false });
+
+  stage.addEventListener('pointerdown', (e) => {
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) { moved = 0; startedOnImg = e.target === img; }
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinchDist = Math.hypot(a.x - b.x, a.y - b.y); moved = 99; }
+    if (sc > 1) stage.classList.add('dragging');
+  });
+  stage.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchDist) { const [cx, cy] = rel((a.x + b.x) / 2, (a.y + b.y) / 2); zoomTo(sc * d / pinchDist, cx, cy); }
+      pinchDist = d;
+    } else if (sc > 1) {
+      tx += dx; ty += dy; apply();
+    }
+    moved += Math.abs(dx) + Math.abs(dy);
+  });
+  function endPtr(e) {
+    const had = pts.delete(e.pointerId);
+    if (!had) return;
+    if (pts.size < 2) pinchDist = 0;
+    if (!pts.size) {
+      stage.classList.remove('dragging');
+      if (moved < 6) {           // a tap / click, not a drag
+        if (startedOnImg) {
+          if (sc > 1) { sc = 1; apply(); }
+          else { const [cx, cy] = rel(e.clientX, e.clientY); zoomTo(2.5, cx, cy); }
+        } else closeZoom();      // tap on the dark background
+      }
+    }
+  }
+  stage.addEventListener('pointerup', endPtr);
+  stage.addEventListener('pointercancel', endPtr);
+
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-z]');
+    if (!b) return;
+    const z = b.dataset.z;
+    if (z === 'close') closeZoom();
+    else if (z === 'in') zoomTo(sc * 1.5, 0, 0);
+    else if (z === 'out') zoomTo(sc / 1.5, 0, 0);
+    else if (z === 'reset') { sc = 1; tx = ty = 0; apply(); }
+  });
+
+  function onKey(e) {
+    if (e.key === 'Escape') { e.preventDefault(); closeZoom(); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(sc * 1.5, 0, 0); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomTo(sc / 1.5, 0, 0); }
+    else if (e.key === '0') { e.preventDefault(); sc = 1; tx = ty = 0; apply(); }
+    else if (e.key === 'Tab') { e.preventDefault(); }   // keep focus inside the viewer
+  }
+  document.addEventListener('keydown', onKey, true);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  box._cleanup = () => {
+    document.removeEventListener('keydown', onKey, true);
+    document.body.style.overflow = prevOverflow;
+    if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus();
+  };
+  document.body.appendChild(box);
+  box.querySelector('.zoom-close').focus();
+  apply();
+}
+
+/* ---------- Keyboard shortcuts ----------
+   → / ← : дараагийн / өмнөх хуудас (Нүүр, Шүүлтүүрүүд, Захиалга, Холбоо барих, Чат)
+   Shift + → / ← : Шүүлтүүрүүд хуудсан дээрх ангиллын таб солих
+   / : хайлт */
+const SECTION_ORDER = ['home', 'catalog', 'order', 'contact', 'chat'];
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (document.querySelector('.zoom-box, .lightbox')) return;
+  if (document.body.classList.contains('modal-open')) return;
+  const wo = document.getElementById('waterOverlay');
+  if (wo && wo.style.display !== 'none' && !wo.classList.contains('fade-out')) return;
+  const u = typeof currentUser === 'function' ? currentUser() : null;
+  if (u && u.role === 'admin') return;
+
+  if (e.key === '/') {
+    e.preventDefault();
+    closeCart();
+    if (state.section !== 'catalog') switchSection('catalog');
+    const inp = document.getElementById('catalogSearch');
+    if (inp) setTimeout(() => inp.focus(), 50);
+    return;
+  }
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const dir = e.key === 'ArrowRight' ? 1 : -1;
+  e.preventDefault();
+
+  if (e.shiftKey) {                       // category tabs inside the catalog
+    if (state.section !== 'catalog') return;
+    const tabs = [...document.querySelectorAll('#categoryTabs .tab-btn')];
+    const i = tabs.findIndex(x => x.classList.contains('active'));
+    const nb = tabs[(i + dir + tabs.length) % tabs.length];
+    nb.click();
+    nb.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    return;
+  }
+  if (e.repeat) return;
+  closeCart();
+  const cur = SECTION_ORDER.indexOf(state.section);
+  const next = SECTION_ORDER[((cur < 0 ? 0 : cur) + dir + SECTION_ORDER.length) % SECTION_ORDER.length];
+  switchSection(next);
+});
 
 
 /* ---------- Ratings & reviews ---------- */
@@ -3259,7 +3608,7 @@ function switchSection(section) {
   if (el) el.classList.add('active');
   document.querySelectorAll('.nav-link').forEach(n => n.classList.toggle('active', n.dataset.section === section));
   document.getElementById('navLinks').classList.remove('open');
-  if (section === 'catalog') renderCatalog('all');
+  if (section === 'catalog') renderCatalog();
   if (section === 'order') { renderOrderSummary(); prefillOrder(); }
   if (section === 'chat') renderCustomerChat();
   window.scrollTo({ top: 0, behavior: 'smooth' });
