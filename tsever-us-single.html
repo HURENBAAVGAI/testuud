@@ -1249,6 +1249,10 @@ input, select, textarea { font-family: inherit; }
 }
 
 /* ---------- Auth / chat / admin tabs ---------- */
+.quote { font-size: 0.75rem; color: var(--color-slate); border-left: 3px solid var(--color-ocean); padding: 2px 8px; margin-bottom: 2px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-bar { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.75rem; border-top: 1px solid var(--color-border); font-size: 0.8rem; color: var(--color-slate); }
+.reply-bar.hidden { display: none; }
+.reply-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .theme-toggle { position: fixed; bottom: 1rem; left: 1rem; z-index: 1300; box-shadow: var(--shadow); }
 
 .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: var(--color-ice); }
@@ -2021,12 +2025,20 @@ body.theme-dark .heart-btn, body.theme-dark .zoom-btn { background: rgba(15, 23,
         <button class="admin-tab active" data-tab="families">Шүүлтүүрийн хяналт</button>
         <button class="admin-tab" data-tab="orders">Захиалга <span class="badge-count hidden" id="ordersBadge">0</span></button>
         <button class="admin-tab" data-tab="chat">Чат</button>
+        <button class="admin-tab" data-tab="users">Хэрэглэгчид</button>
       </div>
 
       <div id="adminOrders" class="table-wrapper hidden">
         <table class="admin-table">
           <thead><tr><th>Огноо</th><th>Үйлчлүүлэгч</th><th>Хаяг</th><th>Бараа</th><th>Үйлчилгээ</th><th>Төлбөр</th><th>Дүн</th><th>Төлөв</th></tr></thead>
           <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+
+      <div id="adminUsers" class="table-wrapper hidden">
+        <table class="admin-table">
+          <thead><tr><th>Нэр</th><th>Утас</th><th>Хаяг (сүүлийн захиалга)</th><th>Захиалга</th><th>Нийт дүн</th><th>Зурвас</th><th></th></tr></thead>
+          <tbody id="usersBody"></tbody>
         </table>
       </div>
 
@@ -2657,6 +2669,7 @@ function fbInit() {
       if (first) seedAdmin();
     }
 
+    if (state.currentUserId && !currentUser()) { logout(); return; }
     if (first) { route(); refreshRatings(); return; }
     const u = currentUser();
     if (u && u.role === 'admin') {
@@ -3740,12 +3753,41 @@ function showAdminTab(tab) {
   $('adminTableWrapper').classList.toggle('hidden', tab !== 'families');
   $('adminOrders').classList.toggle('hidden', tab !== 'orders');
   $('adminChat').classList.toggle('hidden', tab !== 'chat');
+  $('adminUsers').classList.toggle('hidden', tab !== 'users');
+  if (tab !== 'chat') pendingReply = null;
   if (tab === 'chat') renderAdminChat();
+  if (tab === 'users') renderAdminUsers();
 }
 
 function fmtDT(iso) {
   const d = new Date(iso);
   return d.toLocaleDateString('en-CA') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+function renderAdminUsers() {
+  $('usersBody').innerHTML = state.users.filter(u => u.role === 'user').map(u => {
+    const orders = state.orders.filter(o => o.userId === u.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    const total = orders.reduce((n, o) => n + (Number(o.grandTotal) || 0), 0);
+    return '<tr><td><b>' + esc(u.name) + '</b></td>' +
+      '<td><a class="phone-link" href="tel:' + esc(u.phone) + '">' + esc(u.phone) + '</a></td>' +
+      '<td>' + (orders[0] ? esc(orders[0].address) : '—') + '</td>' +
+      '<td>' + orders.length + '</td><td>' + formatPrice(total) + '</td>' +
+      '<td>' + state.messages.filter(m => m.userId === u.id).length + '</td>' +
+      '<td><button type="button" class="logout-btn" data-del="' + esc(u.id) + '">Устгах</button></td></tr>';
+  }).join('') || '<tr><td colspan="7">Бүртгэлтэй хэрэглэгч алга.</td></tr>';
+}
+
+function deleteUser(id) {
+  const admin = currentUser(), u = state.users.find(x => x.id === id);
+  if (!admin || admin.role !== 'admin' || !u || u.role !== 'user') return;
+  if (fbDb && !fbReady) { showToast('Сервертэй холбогдож байна. Түр хүлээгээд дахин оролдоно уу.'); return; }
+  if (!confirm(u.name + ' (' + u.phone + ') хэрэглэгчийн бүртгэл, чатыг устгах уу? Буцаах боломжгүй.')) return;
+  state.users = state.users.filter(x => x.id !== id);
+  state.messages = state.messages.filter(m => m.userId !== id);
+  if (state.chatUserId === id) state.chatUserId = null;
+  saveState();
+  renderAdminUsers();
+  showToast('Бүртгэл устгагдлаа');
 }
 
 function renderAdminOrders() {
@@ -3783,11 +3825,37 @@ function toggleOrder(id) {
 }
 
 /* Chat */
+let pendingReply = null;
+
+function msgSnippet(m) {
+  if (!m || m.deleted) return 'Буцаагдсан зурвас';
+  return (m.text || '📷 Зураг').slice(0, 60);
+}
+
+function replyBar(box, userId, me) {
+  const wrap = box.parentElement;
+  let bar = wrap.querySelector('.reply-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.innerHTML = '<span></span><button type="button" title="Болих">✕</button>';
+    bar.className = 'reply-bar';
+    bar.querySelector('button').addEventListener('click', () => { pendingReply = null; bar.classList.add('hidden'); });
+    wrap.insertBefore(bar, wrap.querySelector('.chat-form'));
+  }
+  const on = pendingReply && pendingReply.userId === userId && pendingReply.from === me;
+  bar.classList.toggle('hidden', !on);
+  if (on) bar.querySelector('span').textContent = '↩ ' + msgSnippet(state.messages.find(m => m.id === pendingReply.id));
+}
+
 function sendMsg(userId, from, text, img) {
   text = (text || '').trim();
   if ((!text && !img) || !userId) return;
   const m = { id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6), userId, from, text, ts: Date.now() };
   if (img) m.img = img;
+  if (pendingReply && pendingReply.userId === userId && pendingReply.from === from) {
+    m.replyTo = pendingReply.id;
+    pendingReply = null;
+  }
   state.messages.push(m);
   saveState();
 }
@@ -3837,12 +3905,14 @@ function renderThread(box, userId, me, other, keep) {
         (mine ? 'Та зурвасаа буцаалаа' : esc(other || 'Хэрэглэгч') + ' зурвасаа буцаалаа') + '</div>' + time + '</div>';
     }
     const bubble = '<div class="bubble">' + (m.img && m.img.indexOf('data:image/') === 0 ? '<img class="chat-img" src="' + m.img + '" alt="">' : '') + (m.text ? esc(m.text) : '') + '</div>';
-    const actions = '<div class="msg-actions"><button type="button" class="msg-act msg-react" title="Хариу үйлдэл">😊</button>' +
-      (mine ? '<button type="button" class="msg-act msg-unsend" title="Зурвасаа буцаах">↩</button>' : '') + '</div>';
-    return '<div class="msg ' + side + '" data-id="' + esc(m.id) + '"><div class="msg-row">' + (mine ? actions + bubble : bubble + actions) + '</div>' +
+    const quote = m.replyTo ? '<div class="quote" data-ref="' + esc(m.replyTo) + '">' + esc(msgSnippet(state.messages.find(x => x.id === m.replyTo))) + '</div>' : '';
+    const actions = '<div class="msg-actions"><button type="button" class="msg-act msg-reply" title="Хариулах">↩</button><button type="button" class="msg-act msg-react" title="Хариу үйлдэл">😊</button>' +
+      (mine ? '<button type="button" class="msg-act msg-unsend" title="Зурвасаа буцаах">🗑</button>' : '') + '</div>';
+    return '<div class="msg ' + side + '" data-id="' + esc(m.id) + '">' + quote + '<div class="msg-row">' + (mine ? actions + bubble : bubble + actions) + '</div>' +
       reactionsHTML(m, me) + time + '</div>';
   }).join('') || '<p class="text-muted text-center" style="margin:auto">Зурвас алга.</p>';
   box.scrollTop = (keep && !near) ? prev : box.scrollHeight;
+  replyBar(box, userId, me);
 }
 
 function bindThread(box, me, rerender) {
@@ -3851,6 +3921,20 @@ function bindThread(box, me, rerender) {
     const closeBars = () => box.querySelectorAll('.react-bar').forEach(x => x.remove());
     if (!msgEl) { closeBars(); return; }
     const id = msgEl.dataset.id;
+    const q = e.target.closest('.quote');
+    if (q) {
+      const t = [...box.querySelectorAll('.msg')].find(x => x.dataset.id === q.dataset.ref);
+      if (t) t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    if (e.target.closest('.msg-reply')) {
+      const m = state.messages.find(x => x.id === id);
+      if (!m) return;
+      pendingReply = { id, userId: m.userId, from: me };
+      replyBar(box, m.userId, me);
+      box.parentElement.querySelector('.chat-form input:not([type=file])').focus();
+      return;
+    }
     const chip = e.target.closest('.react-chip');
     if (chip) { toggleReaction(id, chip.dataset.emoji, me); rerender(true); return; }
     const pick = e.target.closest('.react-pick');
@@ -3900,7 +3984,7 @@ function renderAdminChat(keep) {
 function refreshLive() {
   const u = currentUser();
   if (!u) return;
-  if (u.role === 'admin') { renderKPIs(); renderAdminTable(); renderAdminOrders(); renderAdminChat(true); }
+  if (u.role === 'admin') { renderKPIs(); renderAdminTable(); renderAdminOrders(); renderAdminChat(true); renderAdminUsers(); }
   else renderCustomerChat(true);
 }
 
@@ -3945,6 +4029,10 @@ function initAuth() {
 
   $('logoutBtn').addEventListener('click', logout);
   $('adminLogout').addEventListener('click', logout);
+  $('usersBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]');
+    if (b) deleteUser(b.dataset.del);
+  });
 
   document.querySelectorAll('.admin-tab').forEach(b => b.addEventListener('click', () => showAdminTab(b.dataset.tab)));
 
