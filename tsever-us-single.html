@@ -1789,7 +1789,8 @@ body.theme-dark .heart-btn, body.theme-dark .zoom-btn { background: rgba(15, 23,
             <div class="form-group"><label>Нууц үг (4+ тэмдэгт)</label>
               <div class="input-wrap"><span class="input-icon">🔒</span><input type="password" name="password" required minlength="4" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-toggle" aria-label="Нууц үг харуулах">👁</button></div></div>
             <button class="btn btn-primary btn-full btn-auth" type="submit">Бүртгүүлэх</button>
-          </form>
+          <p style="font-size:.75rem;margin-top:.5rem">Аюулгүй байдлын үүднээс нэвтрэх үеийн IP хаяг, төхөөрөмжийн төрлийг бүртгэнэ.</p>
+</form>
           <p class="auth-error" id="authError"></p>
         </div>
       </div>
@@ -2037,7 +2038,7 @@ body.theme-dark .heart-btn, body.theme-dark .zoom-btn { background: rgba(15, 23,
 
       <div id="adminUsers" class="table-wrapper hidden">
         <table class="admin-table">
-          <thead><tr><th>Нэр</th><th>Утас</th><th>Хаяг (сүүлийн захиалга)</th><th>Захиалга</th><th>Нийт дүн</th><th>Зурвас</th><th></th></tr></thead>
+          <thead><tr><th>Нэр</th><th>Утас</th><th>Хаяг (сүүлийн захиалга)</th><th>Захиалга</th><th>Нийт дүн</th><th>Зурвас</th><th>IP / төхөөрөмж</th><th></th></tr></thead>
           <tbody id="usersBody"></tbody>
         </table>
       </div>
@@ -2646,7 +2647,8 @@ function fbInit() {
   fbDb.ref('tsever').on('value', snap => {
     const v = snap.val();
     const first = !fbReady;
-    const prevOrders = state.orders.length, prevMsgs = state.messages.length;
+    const prevOrders = state.orders.length;
+    const oldIds = new Set(state.messages.map(m => m.id));
 
     if (first && v === null) {
       // Empty cloud: upload what this browser already has (seed data or old localStorage data)
@@ -2672,12 +2674,15 @@ function fbInit() {
     if (state.currentUserId && !currentUser()) { logout(); return; }
     if (first) { route(); refreshRatings(); return; }
     const u = currentUser();
+    const fresh = state.messages.filter(m => !oldIds.has(m.id));
+    let note = '';
     if (u && u.role === 'admin') {
-      if (state.orders.length > prevOrders) showToast('Шинэ захиалга ирлээ!');
-      else if (state.messages.length > prevMsgs) showToast('Шинэ зурвас ирлээ');
-    } else if (u && state.messages.length > prevMsgs && state.section !== 'chat') {
-      showToast('Админаас шинэ зурвас ирлээ');
+      if (state.orders.length > prevOrders) note = 'Шинэ захиалга ирлээ!';
+      else if (fresh.some(m => m.from === 'user')) note = 'Шинэ зурвас ирлээ';
+    } else if (u && fresh.some(m => m.from === 'admin' && m.userId === u.id)) {
+      note = 'Админаас шинэ зурвас ирлээ';
     }
+    if (note) { showToast(note); notify(note); }
     refreshLive();
     refreshRatings();
   }, err => {
@@ -3658,6 +3663,7 @@ function seedAdmin() {
 function currentUser() { return state.users.find(u => u.id === state.currentUserId) || null; }
 
 function route() {
+  updateNotifyBtn();
   const u = currentUser();
   const role = u ? u.role : 'guest';
   const isAdmin = role === 'admin';
@@ -3713,9 +3719,68 @@ function closeAuth(cancelled) {
   if (cancelled) pendingCheckout = false;
 }
 
+function deviceName() {
+  const a = navigator.userAgent;
+  const os = /iPhone/.test(a) ? 'iPhone' : /iPad/.test(a) ? 'iPad' : /Android/.test(a) ? 'Android' : /Windows/.test(a) ? 'Windows PC' : /Mac/.test(a) ? 'Mac' : 'Бусад';
+  const br = /Edg/.test(a) ? 'Edge' : /OPR/.test(a) ? 'Opera' : /Firefox|FxiOS/.test(a) ? 'Firefox' : /Chrome|CriOS/.test(a) ? 'Chrome' : /Safari/.test(a) ? 'Safari' : '';
+  return os + ' ' + br;
+}
+
+async function recordDevice(id) {
+  let ip = '';
+  try { ip = (await (await fetch('https://api.ipify.org?format=json')).json()).ip; } catch (e) { console.warn('IP авч чадсангүй', e); }
+  const u = state.users.find(x => x.id === id);
+  if (!u) return;
+  u.lastIp = ip;
+  u.lastDevice = deviceName();
+  u.lastLogin = new Date().toISOString();
+  saveState();
+}
+
+async function resetPassword(id) {
+  const admin = currentUser(), u = state.users.find(x => x.id === id);
+  if (!admin || admin.role !== 'admin' || !u || u.role !== 'user') return;
+  const pw = (prompt(u.name + ' хэрэглэгчийн шинэ нууц үг (6+ тэмдэгт):') || '').trim();
+  if (!pw) return;
+  if (pw.length < 6) { showToast('Нууц үг хэт богино байна'); return; }
+  u.password = await hashPw(u.username, pw);
+  saveState();
+  showToast('Нууц үг солигдлоо. Хэрэглэгчид өөрт нь дамжуулна уу.');
+}
+
+/* Notifications (сайт нээлттэй эсвэл арын табд байх үед) */
+function notify(text) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const fallback = () => { try { new Notification('Цэвэр ус', { body: text }); } catch (e) { console.warn(e); } };
+  if (!navigator.serviceWorker) return fallback();
+  navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification('Цэвэр ус', { body: text }) : fallback());
+}
+
+function initNotify() {
+  if (navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw.js', e));
+  const b = document.createElement('button');
+  b.id = 'notifyBtn';
+  b.type = 'button';
+  b.className = 'btn btn-primary hidden';
+  b.textContent = '🔔 Мэдэгдэл асаах';
+  b.style.cssText = 'position:fixed;left:1rem;bottom:4.5rem;z-index:1300';
+  b.addEventListener('click', async () => {
+    const r = await Notification.requestPermission();
+    b.classList.add('hidden');
+    if (r === 'granted') notify('Мэдэгдэл асаалттай боллоо');
+  });
+  document.body.appendChild(b);
+}
+
+function updateNotifyBtn() {
+  const b = $('notifyBtn');
+  if (b) b.classList.toggle('hidden', !currentUser() || !('Notification' in window) || Notification.permission !== 'default');
+}
+
 function login(u) {
   state.currentUserId = u.id;
   sessionStorage.setItem(SESSION_KEY, u.id);
+  if (u.role === 'user') recordDevice(u.id);
   $('authError').textContent = '';
   const doOrder = pendingCheckout && u.role === 'user';
   pendingCheckout = false;
@@ -3773,8 +3838,9 @@ function renderAdminUsers() {
       '<td>' + (orders[0] ? esc(orders[0].address) : '—') + '</td>' +
       '<td>' + orders.length + '</td><td>' + formatPrice(total) + '</td>' +
       '<td>' + state.messages.filter(m => m.userId === u.id).length + '</td>' +
-      '<td><button type="button" class="logout-btn" data-del="' + esc(u.id) + '">Устгах</button></td></tr>';
-  }).join('') || '<tr><td colspan="7">Бүртгэлтэй хэрэглэгч алга.</td></tr>';
+      '<td>' + (u.lastDevice ? esc(u.lastIp || '—') + '<br>' + esc(u.lastDevice) + '<br>' + fmtDT(u.lastLogin) : '—') + '</td>' +
+      '<td><button type="button" class="btn btn-outline" data-pw="' + esc(u.id) + '">Нууц үг солих</button> <button type="button" class="logout-btn" data-del="' + esc(u.id) + '">Устгах</button></td></tr>';
+  }).join('') || '<tr><td colspan="8">Бүртгэлтэй хэрэглэгч алга.</td></tr>';
 }
 
 function deleteUser(id) {
@@ -4032,6 +4098,8 @@ function initAuth() {
   $('usersBody').addEventListener('click', e => {
     const b = e.target.closest('[data-del]');
     if (b) deleteUser(b.dataset.del);
+    const r = e.target.closest('[data-pw]');
+    if (r) resetPassword(r.dataset.pw);
   });
 
   document.querySelectorAll('.admin-tab').forEach(b => b.addEventListener('click', () => showAdminTab(b.dataset.tab)));
@@ -4200,6 +4268,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => { overlay.style.display = 'none'; }, 950);
   }, 1900);
 
+  initNotify();
   loadState();
   fbInit();
   renderCartCount();
